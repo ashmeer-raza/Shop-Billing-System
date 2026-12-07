@@ -1,0 +1,40 @@
+{
+  "info": {
+    "name": "Stockwise Shop API",
+    "description": "Starter requests for Auth, Products, and Invoices. Set token after login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "paste-access-token-here" },
+    { "key": "productId", "value": "paste-product-id-here" },
+    { "key": "invoiceId", "value": "paste-invoice-id-here" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Shop Owner\",\n  \"email\": \"owner@example.com\",\n  \"password\": \"secret123\"\n}" }, "url": "{{baseUrl}}/auth/register" } },
+        { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"owner@example.com\",\n  \"password\": \"secret123\"\n}" }, "url": "{{baseUrl}}/auth/login" } },
+        { "name": "Refresh", "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" } },
+        { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        { "name": "List products", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/products?page=1&limit=10&search=&sortBy=createdAt" } },
+        { "name": "Create product (Admin)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Green Tea\",\n  \"sku\": \"TEA-001\",\n  \"category\": \"Beverages\",\n  \"purchasePrice\": 80,\n  \"sellingPrice\": 120,\n  \"stock\": 20,\n  \"reorderLevel\": 5\n}" }, "url": "{{baseUrl}}/products" } }
+      ]
+    },
+    {
+      "name": "Invoices",
+      "item": [
+        { "name": "List invoices", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/invoices?page=1&limit=10&search=&sortBy=createdAt" } },
+        { "name": "Create invoice", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Walk-in customer\",\n  \"discount\": 0,\n  \"paidAmount\": 0,\n  \"items\": [{ \"productId\": \"{{productId}}\", \"qty\": 1 }]\n}" }, "url": "{{baseUrl}}/invoices" } },
+        { "name": "View invoice", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/invoices/{{invoiceId}}" } },
+        { "name": "Record payment", "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"amount\": 25\n}" }, "url": "{{baseUrl}}/invoices/{{invoiceId}}/pay" } }
+      ]
+    }
+  ]
+}

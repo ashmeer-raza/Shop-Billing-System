@@ -1,0 +1,11 @@
+# Dependencies and generated build output
+node_modules/
+frontend/dist/
+backend/coverage/
+
+# Local secrets and machine-specific configuration
+backend/.env
+frontend/.env
+*.log
+.DS_Store
+Thumbs.db

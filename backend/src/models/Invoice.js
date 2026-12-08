@@ -7,6 +7,7 @@ const invoiceSchema = new mongoose.Schema({
   items: [{
     product: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
     name: String,       // copied so old invoices don't change if product changes later
+    sku: String,        // optional snapshot; invoices created before this field remain valid
     price: Number,
     qty: Number,
   }],

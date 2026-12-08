@@ -1,7 +1,8 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { refreshAccessToken } from "./api/axios";
+import api, { refreshAccessToken } from "./api/axios";
+import { setAuth } from "./store/store";
 import useAuth from "./hooks/useAuth";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";

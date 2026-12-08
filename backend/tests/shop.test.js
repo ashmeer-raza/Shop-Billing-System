@@ -72,6 +72,14 @@ describe("shop API", () => {
       .send({ name: "Tea", sku: "TEA-1", purchasePrice: 10, sellingPrice: 20, stock: 8, reorderLevel: 2 });
     expect(response.status).toBe(201);
     expect(Product.create).toHaveBeenCalledWith(expect.objectContaining({ sku: "TEA-1" }));
+
+    const token = `Bearer ${adminToken()}`;
+    const emptyProductUpdate = await request(app).put("/api/products/507f1f77bcf86cd799439011").set("Authorization", token).send({});
+    const unknownProductUpdate = await request(app).put("/api/products/507f1f77bcf86cd799439011").set("Authorization", token).send({ ignored: true });
+    const emptyCategoryUpdate = await request(app).put("/api/categories/507f1f77bcf86cd799439011").set("Authorization", token).send({});
+    expect(emptyProductUpdate.status).toBe(400);
+    expect(unknownProductUpdate.status).toBe(400);
+    expect(emptyCategoryUpdate.status).toBe(400);
   });
 
   test("admin can create an invoice and stock is reduced", async () => {

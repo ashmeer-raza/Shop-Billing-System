@@ -16,6 +16,12 @@ const validate = (req, res, next) => {
 };
 
 const validName = (field = "name") => body(field).trim().isLength({ min: 1, max: 100 }).withMessage(`${field} is required`);
+// Fresher Note: reject empty updates and bodies containing only fields this route ignores.
+const requireOneField = (fields) => (req, res, next) => {
+  const hasAcceptedField = fields.some((field) => Object.prototype.hasOwnProperty.call(req.body || {}, field));
+  if (!hasAcceptedField) return res.status(400).json({ success: false, message: "Provide at least one field to update" });
+  next();
+};
 const validEmail = () => body("email").isEmail().withMessage("Valid email required").normalizeEmail();
 const validPassword = () => body("password").isLength({ min: 6, max: 72 }).withMessage("Password must be 6 to 72 characters");
 const productCreateRules = [
@@ -52,7 +58,7 @@ router.post("/users", auth, admin, [validName(), validEmail(), validPassword()],
 
 router.get("/products", auth, shopUser, P.getProducts);
 router.post("/products", auth, admin, productCreateRules, validate, P.createProduct);
-router.put("/products/:id", auth, admin, productUpdateRules, validate, P.updateProduct);
+router.put("/products/:id", auth, admin, requireOneField(["name", "sku", "category", "purchasePrice", "sellingPrice", "stock", "reorderLevel"]), productUpdateRules, validate, P.updateProduct);
 router.delete("/products/:id", auth, admin, P.deleteProduct);
 router.patch("/products/:id/stock", auth, admin, [body("change").isInt().toInt()], validate, P.adjustStock);
 
@@ -60,7 +66,7 @@ router.get("/dashboard", auth, admin, S.dashboard);
 router.get("/reports", auth, admin, S.reports);
 router.get("/categories", auth, admin, S.categories.list);
 router.post("/categories", auth, admin, [validName()], validate, S.categories.create);
-router.put("/categories/:id", auth, admin, [body("name").optional().trim().isLength({ min: 1, max: 100 })], validate, S.categories.update);
+router.put("/categories/:id", auth, admin, requireOneField(["name"]), [body("name").optional().trim().isLength({ min: 1, max: 100 })], validate, S.categories.update);
 router.delete("/categories/:id", auth, admin, S.categories.remove);
 router.get("/suppliers", auth, admin, S.suppliers.list);
 router.post("/suppliers", auth, admin, contactRules(true), validate, S.suppliers.create);

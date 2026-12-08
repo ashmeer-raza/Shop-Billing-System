@@ -7,7 +7,7 @@ const productSchema = new mongoose.Schema({
   purchasePrice: { type: Number, required: true, min: 0 },
   sellingPrice: { type: Number, required: true, min: 0 },
   stock: { type: Number, default: 0, min: 0 },
-  reorderLevel: { type: Number, default: 5 },
+  reorderLevel: { type: Number, default: 5, min: 0 },
 }, { timestamps: true });
 
 // Fresher Note: INDEX #3 - name and category are the common catalogue filters for this one shop.

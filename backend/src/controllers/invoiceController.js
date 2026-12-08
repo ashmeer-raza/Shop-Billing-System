@@ -47,7 +47,7 @@ exports.createInvoice = async (req, res, next) => {
         if (update.modifiedCount !== 1) throw new ApiError(400, `Not enough stock for ${product.name}`);
 
         subtotal += product.sellingPrice * qty;
-        invoiceItems.push({ product: product._id, name: product.name, price: product.sellingPrice, qty });
+        invoiceItems.push({ product: product._id, name: product.name, sku: product.sku, price: product.sellingPrice, qty });
         if (product.stock - qty <= product.reorderLevel) lowStock.push(product.name);
       }
 
@@ -99,7 +99,8 @@ exports.getInvoices = async (req, res, next) => {
 
 exports.getInvoice = async (req, res, next) => {
   try {
-    const invoice = await Invoice.findById(req.params.id).lean();
+    // Contact details are optional and populated only for the invoice view/PDF.
+    const invoice = await Invoice.findById(req.params.id).populate("customer", "name phone address").lean();
     if (!invoice) throw new ApiError(404, "Invoice not found");
     res.json({ success: true, invoice });
   } catch (error) { next(error); }

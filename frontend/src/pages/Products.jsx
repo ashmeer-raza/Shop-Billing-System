@@ -1,56 +1,232 @@
-import React from "react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import api from "../api/axios";
+import useAuth from "../hooks/useAuth";
 import useDebounce from "../hooks/useDebounce";
+import { setProducts } from "../store/store";
+import { store } from "../store/store";
+import {
+  Button,
+  ErrorState,
+  Input,
+  Loader,
+  Modal,
+  Table,
+} from "../components/UI";
+import { PageTitle, money } from "./shared";
 
-// Fresher Note: Every page follows the same 3 states: Loading, Error, Empty (No Data).
+const productBlank = {
+  name: "",
+  sku: "",
+  category: "General",
+  purchasePrice: "",
+  sellingPrice: "",
+  stock: "0",
+  reorderLevel: "5",
+};
 export default function Products() {
-  const [products, setProducts] = useState([]);
+  const { user } = useAuth();
+  const admin = user?.role === "admin";
   const [search, setSearch] = useState("");
+  const debounced = useDebounce(search);
   const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [sortBy, setSortBy] = useState("createdAt");
+  const [result, setResult] = useState({ products: [], pages: 1 });
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const debouncedSearch = useDebounce(search);
-
-  useEffect(() => {
-    setLoading(true);
-    api.get(`/products?page=${page}&limit=10&search=${debouncedSearch}&sortBy=createdAt`)
-      .then(({ data }) => { setProducts(data.products); setPages(data.pages); setError(""); })
-      .catch((err) => setError(err.response?.data?.message || "Could not load products"))
-      .finally(() => setLoading(false));
-  }, [debouncedSearch, page]); // runs again when search or page changes
-
+  const [form, setForm] = useState(null);
+  const load = () => {
+    setBusy(true);
+    api
+      .get(
+        `/products?page=${page}&limit=10&search=${encodeURIComponent(debounced)}&sortBy=${sortBy}`,
+      )
+      .then(({ data }) => {
+        setResult(data);
+        store.dispatch(setProducts(data.products));
+        setError("");
+      })
+      .catch((e) =>
+        setError(e.response?.data?.message || "Could not load products"),
+      )
+      .finally(() => setBusy(false));
+  };
+  useEffect(load, [page, debounced, sortBy]);
+  const save = async (event) => {
+    event.preventDefault();
+    try {
+      const body = {
+        ...form,
+        purchasePrice: Number(form.purchasePrice),
+        sellingPrice: Number(form.sellingPrice),
+        stock: Number(form.stock),
+        reorderLevel: Number(form.reorderLevel),
+      };
+      if (form._id) await api.put(`/products/${form._id}`, body);
+      else await api.post("/products", body);
+      setForm(null);
+      load();
+    } catch (e) {
+      setError(e.response?.data?.message || "Could not save product");
+    }
+  };
+  const remove = async (id) => {
+    if (!window.confirm("Delete this product?")) return;
+    try {
+      await api.delete(`/products/${id}`);
+      load();
+    } catch (e) {
+      setError(e.response?.data?.message || "Could not delete product");
+    }
+  };
   return (
-    <div className="p-4">
-      <input className="border p-2 rounded w-full max-w-xs mb-4" placeholder="Search products..."
-        value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-
-      {loading && <p>Loading...</p>}
-      {error && <p className="text-red-600">{error}</p>}
-      {!loading && !error && products.length === 0 && <p>No Data Found</p>}
-
-      {!loading && products.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border">
-            <thead className="bg-gray-100"><tr><th className="p-2">Name</th><th>SKU</th><th>Price</th><th>Stock</th></tr></thead>
-            <tbody>
-              {products.map((p) => (
-                <tr key={p._id} className="border-t">
-                  <td className="p-2">{p.name}</td><td>{p.sku}</td><td>₹{p.sellingPrice}</td>
-                  <td className={p.stock <= p.reorderLevel ? "text-red-600 font-bold" : ""}>{p.stock}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <>
+      <PageTitle
+        eyebrow="PRODUCT CATALOGUE"
+        title="Products"
+        note="Keep your stock and prices up to date."
+        action={
+          admin && (
+            <Button onClick={() => setForm({ ...productBlank })}>
+              ＋ Add product
+            </Button>
+          )
+        }
+      />
+      <div className="toolbar list-toolbar">
+        <Input
+          aria-label="Search products"
+          placeholder="Search by name or SKU…"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+        />
+        <label className="field">
+          <span>Sort by</span>
+          <select
+            className="input"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="createdAt">Recently added</option>
+            <option value="name">Name</option>
+            <option value="sellingPrice">Price</option>
+            <option value="stock">Stock</option>
+          </select>
+        </label>
+      </div>
+      {error && <ErrorState>{error}</ErrorState>}
+      {busy ? (
+        <Loader />
+      ) : (
+        <Table
+          rows={result.products}
+          columns={[
+            {
+              key: "name",
+              label: "Product",
+              render: (p) => (
+                <div className="product-name">
+                  <strong>{p.name}</strong>
+                  <small>{p.sku}</small>
+                </div>
+              ),
+            },
+            { key: "category", label: "Category" },
+            {
+              key: "sellingPrice",
+              label: "Selling price",
+              render: (p) => money(p.sellingPrice),
+            },
+            {
+              key: "stock",
+              label: "Stock",
+              render: (p) => (
+                <span className={p.stock <= p.reorderLevel ? "low-stock" : ""}>
+                  {p.stock} {p.stock <= p.reorderLevel && "· Low"}
+                </span>
+              ),
+            },
+            ...(admin
+              ? [
+                  {
+                    key: "actions",
+                    label: "Actions",
+                    render: (p) => (
+                      <div className="row-actions">
+                        <button onClick={() => setForm({ ...p })}>Edit</button>
+                        <button onClick={() => remove(p._id)}>Delete</button>
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+      {!busy && result.products.length > 0 && (
+        <div className="pagination">
+          <span>
+            Page {page} of {result.pages || 1}
+          </span>
+          <div>
+            <Button
+              kind="secondary"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              kind="secondary"
+              disabled={page >= result.pages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
         </div>
       )}
-      <div className="mt-4 space-x-2">
-        <button disabled={page === 1} onClick={() => setPage(page - 1)} className="border px-3 py-1 rounded">Prev</button>
-        <span>{page} / {pages}</span>
-        <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="border px-3 py-1 rounded">Next</button>
-      </div>
-    </div>
+      {form && (
+        <Modal
+          title={form._id ? "Edit product" : "Add product"}
+          onClose={() => setForm(null)}
+        >
+          <form className="form-grid" onSubmit={save}>
+            {[
+              ["name", "Product name"],
+              ["sku", "SKU"],
+              ["category", "Category"],
+              ["purchasePrice", "Purchase price"],
+              ["sellingPrice", "Selling price"],
+              ["stock", "Opening stock"],
+              ["reorderLevel", "Reorder level"],
+            ].map(([key, label]) => (
+              <Input
+                key={key}
+                label={label}
+                type={
+                  key.includes("Price") ||
+                  key === "stock" ||
+                  key === "reorderLevel"
+                    ? "number"
+                    : "text"
+                }
+                min="0"
+                step="0.01"
+                required={key !== "reorderLevel"}
+                value={form[key] ?? ""}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+              />
+            ))}
+            <Button>Save product</Button>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
-

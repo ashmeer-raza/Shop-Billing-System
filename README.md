@@ -4,13 +4,13 @@ A single shop inventory and billing app built as a small MERN project. It is des
 
 ## What the app includes
 
-- Admin and staff login, registration, logout, short lived access JWT, and a 7 day refresh token in an httpOnly cookie.
+- One-time protected Admin setup, admin-created Staff accounts, login/logout, short lived access JWT, and rotating 7 day refresh cookies.
 - Admin product management; staff can view products and create bills.
 - Product search, sort, and pagination with one consistent query pattern.
 - Customers, categories, suppliers, and stock-in records.
 - GST invoice creation, discount, stock check, payment status, and a printer friendly invoice.
 - Dashboard cards and two charts, report date filters, and simple live Socket.IO notifications.
-- Express validation, role middleware, one error handler, Helmet, CORS, rate limit, and Mongo input sanitizing.
+- Mongo transactions for billing, payments, and stock-in; field allow-lists; Express validation; role middleware; Helmet, CORS, rate limit, and Mongo input sanitizing.
 
 ## Folder map
 
@@ -31,10 +31,10 @@ frontend/src/
 
 ## Run locally
 
-Requirements: Node.js 22.12 or newer and a MongoDB Atlas database (or local MongoDB).
+Requirements: Node.js 22.12 or newer and MongoDB Atlas (or local MongoDB configured as a replica set; transactions do not run on a standalone local server).
 
 1. In Atlas, create a database user, allow your development IP in Network Access, and copy the connection string. Replace `<username>`, `<password>`, and `<cluster>` in the URI.
-2. In `backend`, copy `.env.example` to `.env`. Set `MONGO_URI`, `ACCESS_SECRET`, and `REFRESH_SECRET` to your own values. Keep the two secrets different and do not commit `.env`.
+2. In `backend`, copy `.env.example` to `.env`. Set `MONGO_URI`, `ACCESS_SECRET`, `REFRESH_SECRET`, and `INITIAL_ADMIN_SETUP_KEY` to your own values. Keep the signing keys different and do not commit `.env`.
 3. In `frontend`, copy `.env.example` to `.env`. The local API URL is already set to `http://localhost:5000/api`.
 4. Install and start the backend:
 
@@ -52,7 +52,7 @@ Requirements: Node.js 22.12 or newer and a MongoDB Atlas database (or local Mong
    npm run dev
    ```
 
-6. Open `http://localhost:5173/register`. The first account becomes Admin; later accounts are Staff. Add products and suppliers, then record stock-in before billing.
+6. Open `http://localhost:5173/register` and create the single Admin using `INITIAL_ADMIN_SETUP_KEY`. After that setup succeeds, remove the setup key from the backend environment and restart the backend. The Admin creates Staff logins from the Staff Accounts page. Add products and suppliers, then record stock-in before billing.
 
 ## Roles
 
@@ -60,11 +60,11 @@ Requirements: Node.js 22.12 or newer and a MongoDB Atlas database (or local Mong
 | --- | --- | --- |
 | View products and create invoices | Yes | Yes |
 | Add, edit, delete products and adjust stock | Yes | No |
-| Manage customers, categories, and suppliers | Yes | View only |
+| Manage customers, categories, and suppliers | Yes | No |
 | Receive stock from a supplier | Yes | No |
 | View dashboard, invoices, and reports | Yes | Yes |
 
-The first registered account is convenient for a learning project. For a real shop, registration should be invite only so a stranger cannot claim the first admin account.
+The setup endpoint is disabled after an Admin exists. Staff lookup of customers is available only through the billing workflow; staff cannot open the shop management screens.
 
 ## API and Postman
 
@@ -73,16 +73,20 @@ Import [`postman/Shopwise.postman_collection.json`](postman/Shopwise.postman_col
 Main routes:
 
 - `GET /` or `GET /health` to confirm the API is running
-- `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
+- `POST /auth/setup-admin` (one time), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
+- `GET|POST /users` (Admin only; creates Staff accounts)
 - `GET|POST /products`, `PUT|DELETE /products/:id`, `PATCH /products/:id/stock`
-- `GET|POST|PUT|DELETE /customers`, `/categories`, `/suppliers`
+- `GET|POST|PUT|DELETE /customers`, `/categories`, `/suppliers` (Admin only)
+- `GET /billing/customers` (Staff lookup used by billing)
 - `POST /purchases` to add received stock
 - `GET|POST /invoices`, `GET /invoices/:id`, `PATCH /invoices/:id/pay`
 - `GET /dashboard`, `GET /reports?from=YYYY-MM-DD&to=YYYY-MM-DD`
 
 Product and invoice lists accept `page`, `limit`, `search`, and `sortBy`, for example `GET /products?page=1&limit=10&search=tea&sortBy=createdAt`.
 
-The project defines three query indexes: unique product SKU, unique invoice number, and product name plus category for catalogue filters. This is a single shop, so there is no company field to include in the third index.
+Invoice creation, payment recording, and supplier stock-in each run inside a MongoDB transaction. Invoice stock reductions also use an atomic `stock >= requestedQty` condition, so simultaneous bills cannot oversell. The project defines three query indexes: unique product SKU, unique invoice number, and product name plus category for catalogue filters. This is a single shop, so there is no company field to include in the third index.
+
+Refresh JWTs are rotated on every refresh. The database stores only a SHA-256 hash of the current refresh token; logout removes that hash, which revokes a copied token too. Admin setup uses a private server-side key instead of allowing public registration. Admin-created accounts are always Staff, regardless of any role value submitted by the browser.
 
 ## Tests and build
 

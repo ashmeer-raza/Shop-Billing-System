@@ -1,5 +1,7 @@
 const Product = require("../models/Product");
 const ApiError = require("../utils/ApiError");
+const pick = require("../utils/pick");
+const productFields = ["name", "sku", "category", "purchasePrice", "sellingPrice", "stock", "reorderLevel"];
 
 // Fresher Note: Same pattern everywhere -> ?page=1&limit=10&search=&sortBy=createdAt
 exports.getProducts = async (req, res, next) => {
@@ -24,14 +26,14 @@ exports.getProducts = async (req, res, next) => {
 
 exports.createProduct = async (req, res, next) => {
   try {
-    const product = await Product.create(req.body);
+    const product = await Product.create(pick(req.body, productFields));
     res.status(201).json({ success: true, product });
   } catch (err) { next(err); }
 };
 
 exports.updateProduct = async (req, res, next) => {
   try {
-    const product = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const product = await Product.findByIdAndUpdate(req.params.id, pick(req.body, productFields), { new: true, runValidators: true });
     if (!product) throw new ApiError(404, "Product not found");
     res.json({ success: true, product });
   } catch (err) { next(err); }

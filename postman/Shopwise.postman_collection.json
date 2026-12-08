@@ -14,7 +14,7 @@
     {
       "name": "Auth",
       "item": [
-        { "name": "Register", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Shop Owner\",\n  \"email\": \"owner@example.com\",\n  \"password\": \"secret123\"\n}" }, "url": "{{baseUrl}}/auth/register" } },
+        { "name": "Set up initial Admin (one time)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"setupKey\": \"your-server-setup-key\",\n  \"name\": \"Shop Owner\",\n  \"email\": \"owner@example.com\",\n  \"password\": \"secret123\"\n}" }, "url": "{{baseUrl}}/auth/setup-admin" } },
         { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"owner@example.com\",\n  \"password\": \"secret123\"\n}" }, "url": "{{baseUrl}}/auth/login" } },
         { "name": "Refresh", "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" } },
         { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } }

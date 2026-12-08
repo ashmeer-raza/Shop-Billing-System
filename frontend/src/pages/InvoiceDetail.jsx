@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import api from "../api/axios";
 import { Button, ErrorState, Input, Loader, Table } from "../components/UI";
 import { money, Status } from "./shared";
 
-const pdfMoney = (value) => `INR ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const display = (value, fallback = "Not provided") => value == null || value === "" ? fallback : String(value);
+const pdfMoney = (value) =>
+  `INR ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const display = (value, fallback = "Not provided") =>
+  value == null || value === "" ? fallback : String(value);
 
 export default function InvoiceDetail() {
   const { id } = useParams();
   const [invoice, setInvoice] = useState(null);
   const [error, setError] = useState("");
-  const [actionError, setActionError] = useState("");
   const [loading, setLoading] = useState(true);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [amount, setAmount] = useState("");
@@ -23,30 +26,39 @@ export default function InvoiceDetail() {
       if (!data.invoice) throw new Error("Invoice not found");
       setInvoice(data.invoice);
     } catch (e) {
-      setError(e.response?.data?.message || (e.response?.status === 404 ? "Invoice not found" : "Could not load this invoice. Check your connection and try again."));
-    } finally { setLoading(false); }
+      setError(
+        e.response?.data?.message ||
+          (e.response?.status === 404
+            ? "Invoice not found"
+            : "Could not load this invoice. Check your connection and try again."),
+      );
+    } finally {
+      setLoading(false);
+    }
   };
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    load();
+  }, [id]);
 
   const downloadPdf = async () => {
     setPdfLoading(true);
-    setActionError("");
+    setError("");
     try {
       if (!invoice) throw new Error("Invoice data is not available yet");
-      // Load PDF libraries only when the user asks for a download.
-      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-        import("jspdf"),
-        import("jspdf-autotable"),
-      ]);
       const doc = new jsPDF({ format: "a4", unit: "mm" });
       const pageWidth = doc.internal.pageSize.getWidth();
-      const safeInvoiceNumber = String(invoice.invoiceNumber || invoice._id || id).replace(/[^a-zA-Z0-9_-]/g, "-");
-      const invoiceDate = invoice.createdAt && !Number.isNaN(new Date(invoice.createdAt).getTime()) ? new Date(invoice.createdAt).toLocaleString("en-IN") : "Not recorded";
-      const customer = invoice.customer && typeof invoice.customer === "object" ? invoice.customer : {};
+      const safeInvoiceNumber = display(
+        invoice.invoiceNumber,
+        invoice._id,
+      ).replace(/[^a-zA-Z0-9_-]/g, "-");
+      const customer =
+        invoice.customer && typeof invoice.customer === "object"
+          ? invoice.customer
+          : {};
       const rows = (invoice.items || []).map((item, index) => [
         index + 1,
         display(item.name, "Product"),
-        display(item.sku, "-"),
+        display(item.sku, "—"),
         Number(item.qty || 0),
         pdfMoney(item.price),
         pdfMoney(Number(item.price || 0) * Number(item.qty || 0)),
@@ -61,34 +73,77 @@ export default function InvoiceDetail() {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.setTextColor(90, 100, 93);
+      doc.text("Shop contact and address are not configured.", 15, 35);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
       doc.setTextColor(40, 52, 45);
-      doc.text(`Invoice: ${display(invoice.invoiceNumber)}`, pageWidth - 15, 20, { align: "right" });
+      doc.text(
+        `Invoice: ${display(invoice.invoiceNumber)}`,
+        pageWidth - 15,
+        20,
+        { align: "right" },
+      );
       doc.setFont("helvetica", "normal");
-      doc.text(`Date: ${invoiceDate}`, pageWidth - 15, 27, { align: "right" });
-      doc.text(`Payment: ${display(invoice.paymentMethod, "Not recorded")}`, pageWidth - 15, 34, { align: "right" });
-      doc.text(`Status: ${display(invoice.status)}`, pageWidth - 15, 41, { align: "right" });
+      doc.text(
+        `Date: ${new Date(invoice.createdAt).toLocaleString("en-IN")}`,
+        pageWidth - 15,
+        27,
+        { align: "right" },
+      );
+      doc.text(
+        `Payment: ${display(invoice.paymentMethod, "Not recorded")}`,
+        pageWidth - 15,
+        34,
+        { align: "right" },
+      );
+      doc.text(`Status: ${display(invoice.status)}`, pageWidth - 15, 41, {
+        align: "right",
+      });
       doc.setDrawColor(220, 229, 221);
       doc.line(15, 46, pageWidth - 15, 46);
 
       doc.setFont("helvetica", "bold");
       doc.text("Bill to", 15, 55);
       doc.setFont("helvetica", "normal");
-      doc.text(display(invoice.customerName, customer.name || "Walk-in customer"), 15, 62);
-      const contact = [customer.phone, customer.address].filter(Boolean).join(", ");
+      doc.text(
+        display(invoice.customerName, customer.name || "Walk-in customer"),
+        15,
+        62,
+      );
+      const contact = [customer.phone, customer.address]
+        .filter(Boolean)
+        .join(" · ");
       if (contact) doc.text(contact, 15, 68, { maxWidth: pageWidth - 30 });
 
       autoTable(doc, {
         startY: contact ? 76 : 71,
         head: [["Sr. No.", "Product", "SKU", "Qty", "Unit price", "Amount"]],
-        body: rows.length ? rows : [["-", "No product rows", "-", "-", "-", "-"]],
+        body: rows.length
+          ? rows
+          : [["—", "No product rows", "—", "—", "—", "—"]],
         theme: "grid",
         headStyles: { fillColor: [40, 106, 73], textColor: 255, fontSize: 8 },
         bodyStyles: { textColor: [55, 67, 59], fontSize: 8, cellPadding: 3 },
         styles: { font: "helvetica", overflow: "linebreak" },
-        columnStyles: { 0: { cellWidth: 15 }, 1: { cellWidth: "auto" }, 2: { cellWidth: 25 }, 3: { cellWidth: 15 }, 4: { cellWidth: 31 }, 5: { cellWidth: 31 } },
+        columnStyles: {
+          0: { cellWidth: 15 },
+          1: { cellWidth: "auto" },
+          2: { cellWidth: 25 },
+          3: { cellWidth: 15 },
+          4: { cellWidth: 31 },
+          5: { cellWidth: 31 },
+        },
         margin: { left: 15, right: 15, bottom: 20 },
+        didDrawPage: () => {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.setTextColor(120, 130, 123);
+          doc.text(
+            "Thank you for shopping with Stockwise Shop.",
+            15,
+            doc.internal.pageSize.getHeight() - 10,
+          );
+        },
       });
 
       let y = (doc.lastAutoTable?.finalY || 75) + 12;
@@ -98,14 +153,29 @@ export default function InvoiceDetail() {
         ...(invoice.gst == null ? [] : [["GST", pdfMoney(invoice.gst)]]),
         ["Grand Total", pdfMoney(invoice.total)],
         ["Amount Paid", pdfMoney(invoice.paidAmount)],
-        ["Balance Due", pdfMoney(Math.max(0, Number(invoice.total || 0) - Number(invoice.paidAmount || 0)))],
+        [
+          "Balance Due",
+          pdfMoney(
+            Math.max(
+              0,
+              Number(invoice.total || 0) - Number(invoice.paidAmount || 0),
+            ),
+          ),
+        ],
       ];
-      if (y + summary.length * 7 > doc.internal.pageSize.getHeight() - 22) { doc.addPage(); y = 20; }
+      if (y + summary.length * 7 > doc.internal.pageSize.getHeight() - 22) {
+        doc.addPage();
+        y = 20;
+      }
       summary.forEach(([label, value], index) => {
         const isTotal = label === "Grand Total";
         doc.setFont("helvetica", isTotal ? "bold" : "normal");
         doc.setFontSize(isTotal ? 11 : 9);
-        doc.setTextColor(isTotal ? 35 : 80, isTotal ? 100 : 90, isTotal ? 65 : 84);
+        doc.setTextColor(
+          isTotal ? 35 : 80,
+          isTotal ? 100 : 90,
+          isTotal ? 65 : 84,
+        );
         doc.text(label, pageWidth - 75, y);
         doc.text(value, pageWidth - 15, y, { align: "right" });
         if (isTotal) doc.setDrawColor(40, 106, 73);
@@ -116,13 +186,21 @@ export default function InvoiceDetail() {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(120, 130, 123);
-        doc.text("Thank you for shopping with Stockwise Shop.", 15, doc.internal.pageSize.getHeight() - 10);
-        doc.text(`Page ${page} of ${doc.getNumberOfPages()}`, pageWidth - 15, doc.internal.pageSize.getHeight() - 10, { align: "right" });
+        doc.text(
+          `Page ${page} of ${doc.getNumberOfPages()}`,
+          pageWidth - 15,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: "right" },
+        );
       }
       doc.save(`Invoice_${safeInvoiceNumber}.pdf`);
     } catch (err) {
-      setActionError(err.message || "Could not generate the invoice PDF. Please try again.");
-    } finally { setPdfLoading(false); }
+      setError(
+        err.message || "Could not generate the invoice PDF. Please try again.",
+      );
+    } finally {
+      setPdfLoading(false);
+    }
   };
   const pay = async (e) => {
     e.preventDefault();
@@ -131,11 +209,19 @@ export default function InvoiceDetail() {
       setAmount("");
       load();
     } catch (err) {
-      setActionError(err.response?.data?.message || "Could not record payment");
+      setError(err.response?.data?.message || "Could not record payment");
     }
   };
   if (loading) return <Loader />;
-  if (error || !invoice) return <><ErrorState>{error || "Invoice not found"}</ErrorState><div className="inline-actions"><Button kind="secondary" onClick={load}>Try again</Button><Link className="button button-secondary" to="/invoices">Back to invoices</Link></div></>;
+  if (error || !invoice)
+    return (
+      <>
+        <ErrorState>{error || "Invoice not found"}</ErrorState>
+        <Link className="button button-secondary" to="/invoices">
+          Back to invoices
+        </Link>
+      </>
+    );
   return (
     <div className="invoice-page">
       <div className="no-print page-title">
@@ -148,10 +234,11 @@ export default function InvoiceDetail() {
             Back to invoices
           </Link>
           <Button onClick={() => window.print()}>Print invoice</Button>
-          <Button kind="secondary" disabled={pdfLoading} onClick={downloadPdf}>{pdfLoading ? "Preparing PDF..." : "Download PDF"}</Button>
+          <Button kind="secondary" disabled={pdfLoading} onClick={downloadPdf}>
+            {pdfLoading ? "Preparing PDF…" : "Download PDF"}
+          </Button>
         </div>
       </div>
-      {actionError && <ErrorState>{actionError}</ErrorState>}
       <section className="panel printable">
         <div className="print-brand">
           <span className="brand-mark">S</span>
@@ -168,18 +255,23 @@ export default function InvoiceDetail() {
           </div>
           <div>
             <small>Customer</small>
-            <strong>{display(invoice.customerName, invoice.customer?.name || "Walk-in customer")}</strong>
+            <strong>
+              {display(
+                invoice.customerName,
+                invoice.customer?.name || "Walk-in customer",
+              )}
+            </strong>
           </div>
           <div>
             <small>Date</small>
-            <strong>{invoice.createdAt && !Number.isNaN(new Date(invoice.createdAt).getTime()) ? new Date(invoice.createdAt).toLocaleString() : "Not recorded"}</strong>
+            <strong>{new Date(invoice.createdAt).toLocaleString()}</strong>
           </div>
         </div>
         <Table
-          rows={invoice.items || []}
+          rows={invoice.items}
           columns={[
             { key: "name", label: "Description" },
-            { key: "sku", label: "SKU", render: (x) => display(x.sku, "-") },
+            { key: "sku", label: "SKU", render: (x) => display(x.sku, "—") },
             {
               key: "price",
               label: "Unit price",
@@ -200,7 +292,7 @@ export default function InvoiceDetail() {
           </div>
           <div>
             <span>Discount</span>
-            <strong>-{money(invoice.discount)}</strong>
+            <strong>−{money(invoice.discount)}</strong>
           </div>
           <div>
             <span>GST</span>

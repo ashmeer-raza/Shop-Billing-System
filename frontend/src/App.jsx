@@ -1,14 +1,7 @@
 import React from "react";
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate,
-  useLocation,
-} from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { clearAuth, setAuth, store } from "./store/store";
-import api from "./api/axios";
+import { refreshAccessToken } from "./api/axios";
 import useAuth from "./hooks/useAuth";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -199,18 +192,10 @@ function ProtectedShell() {
 }
 
 function RestoreSession() {
-  const location = useLocation();
   useEffect(() => {
-    // The refresh token lives in an httpOnly cookie; ask the server for a new access token after a page reload.
-    if (location.pathname === "/login" || location.pathname === "/register") {
-      store.dispatch(clearAuth());
-      return;
-    }
-    api
-      .post("/auth/refresh")
-      .then(({ data }) => store.dispatch(setAuth(data)))
-      .catch(() => store.dispatch(clearAuth()));
-  }, [location.pathname]);
+    // Restore once at application start, not on every route change.
+    refreshAccessToken().catch(() => {}); // The helper clears auth only when the server rejects the session.
+  }, []);
   return null;
 }
 

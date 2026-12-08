@@ -2,7 +2,7 @@ import React from "react";
 import api from "../api/axios";
 
 export const money = (value) =>
-  `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  `\u20b9${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export function PageTitle({ eyebrow, title, note, action }) {
   return (

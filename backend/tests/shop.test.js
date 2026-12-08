@@ -83,7 +83,7 @@ describe("shop API", () => {
   });
 
   test("admin can create an invoice and stock is reduced", async () => {
-    const product = { _id: "507f1f77bcf86cd799439011", name: "Tea", sellingPrice: 20, stock: 8, reorderLevel: 2, save: jest.fn() };
+    const product = { _id: "507f1f77bcf86cd799439011", name: "Tea", sku: "TEA-1", sellingPrice: 20, stock: 8, reorderLevel: 2, save: jest.fn() };
     productForUpdate = product;
     Product.find.mockResolvedValue([product]);
     Customer.findById.mockResolvedValue(null);
@@ -92,9 +92,18 @@ describe("shop API", () => {
       .send({ customerName: "Walk-in", items: [{ productId: "507f1f77bcf86cd799439011", qty: 2 }] });
     expect(response.status).toBe(201);
     expect(response.body.invoice.total).toBe(47.2);
+    expect(response.body.invoice.items[0].sku).toBe("TEA-1");
     expect(product.stock).toBe(6);
     expect(Product.updateOne).toHaveBeenCalledWith(expect.objectContaining({ stock: { $gte: 2 } }), { $inc: { stock: -2 } }, { session });
     expect(session.withTransaction).toHaveBeenCalledTimes(1);
+
+    const detailedInvoice = { ...response.body.invoice, customer: { name: "Shopper", phone: "123" } };
+    Invoice.findById.mockReturnValue({
+      populate: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(detailedInvoice) }),
+    });
+    const details = await request(app).get("/api/invoices/invoice-1").set("Authorization", `Bearer ${adminToken()}`);
+    expect(details.status).toBe(200);
+    expect(details.body.invoice.customer.phone).toBe("123");
   });
 
   test("insufficient invoice stock is rejected before any stock change", async () => {

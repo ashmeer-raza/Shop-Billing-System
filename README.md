@@ -1,143 +1,217 @@
-# Stockwise Shop Inventory & Billing
+# Stockwise — Shop Inventory & Billing System
 
-A single shop inventory and billing app built as a small MERN project. It is designed to be easy to run and explain in a fresher interview.
+Stockwise is a shop inventory and billing application I built to bring common shop operations into one place. It covers product and stock management, customer records, billing, invoice tracking, and reports.
 
-## What the app includes
+The project uses the MERN stack. I focused on keeping the workflow straightforward for shop staff while separating Admin and Staff permissions on the backend.
 
-- One-time protected Admin setup, admin-created Staff accounts, login/logout, short lived access JWT, and rotating 7 day refresh cookies.
-- Admin product management; staff can view products and create bills.
-- Product search, sort, and pagination with one consistent query pattern.
-- Customers, categories, suppliers, and stock-in records.
-- GST invoice creation, discount, stock check, payment status, and a printer friendly invoice.
-- Dashboard cards and two charts, report date filters, and simple live Socket.IO notifications.
-- Mongo transactions for billing, payments, and stock-in; field allow-lists; Express validation; role middleware; Helmet, CORS, rate limit, and Mongo input sanitizing.
+## What you can do with Stockwise
 
-## Folder map
+- **Manage products and stock:** Admins can add and update products, organize them by category, manage suppliers, and record incoming stock.
+- **Create bills:** Staff and Admins can search for products, add items to a bill, apply a discount, calculate GST, and create an invoice.
+- **Track customers and payments:** Customer details are stored with invoices, and invoices can be marked paid or have payments recorded.
+- **Review shop activity:** The dashboard shows summary cards and charts. Reports can be filtered by date.
+- **Get live updates:** Socket.IO is used for notifications such as new invoices and low-stock items.
+- **Control access:** Admins manage the shop and create Staff accounts. Staff can access the billing workflow without access to shop-management screens.
+
+## Tech stack
+
+| Area | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Redux Toolkit |
+| Backend | Node.js, Express.js |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT access tokens, rotating refresh tokens, HTTP-only cookies |
+| Real-time updates | Socket.IO |
+| API protection | Express validation, role middleware, Helmet, CORS, rate limiting, Mongo input sanitizing |
+| Testing | Jest, Supertest |
+
+## How the workflow works
+
+1. An Admin account is created through the protected, one-time setup process.
+2. The Admin adds products, categories, suppliers, and Staff accounts.
+3. When new stock arrives, the Admin records it through the stock-in workflow.
+4. Staff or Admins create bills by selecting products and quantities.
+5. The application checks available stock, calculates the discount and GST, and saves the invoice.
+6. The invoice can be opened and printed. Payment status can be tracked from the invoice record.
+
+## Screenshots and sample invoice
+
+The project media bundle contains screenshots of the dashboard, product list, billing screen, reports, and other shop-management pages, along with a sample invoice PDF.
+
+To display these files directly on GitHub, add the images and PDF to the repository (for example, under `docs/screenshots/` and `docs/invoices/`) and link them here. The uploaded media bundle is not yet stored in the repository, so I have not added image links that would appear broken to visitors.
+
+## A few implementation details
+
+### Authentication and roles
+
+The first Admin is created using the `INITIAL_ADMIN_SETUP_KEY`. The setup endpoint is disabled once an Admin exists. Admin-created accounts are assigned the Staff role by the backend.
+
+Access tokens are short-lived. Refresh tokens are rotated when used, and the database stores a SHA-256 hash of the current refresh token rather than the raw token. Logging out removes that hash so the token can no longer be used.
+
+### Consistent stock updates
+
+Invoice creation, payment recording, and supplier stock-in run inside MongoDB transactions. When an invoice is created, stock is reduced using an atomic condition that checks the available quantity. This helps prevent two simultaneous bills from selling more items than are in stock.
+
+### Search and pagination
+
+Product and invoice lists support search, sorting, and pagination. This keeps list requests manageable instead of loading every record at once.
+
+## Project structure
 
 ```text
-backend/src/
-  controllers/  # Request logic and calculations
-  middleware/   # Access token, role check, and errors
-  models/       # Mongoose collections
-  routes/       # REST endpoints and input validation
-  utils/        # ApiError for readable HTTP errors
-frontend/src/
-  api/          # Axios client and token refresh
-  components/   # Shared form, table, state, and navigation pieces
-  hooks/        # useAuth and useDebounce
-  pages/        # Login plus shop screens
-  store/        # auth, products, invoices Redux slices
+backend/
+  src/
+    controllers/   # Request handling and business logic
+    middleware/    # Authentication, role checks, and error handling
+    models/        # Mongoose models
+    routes/        # API routes and validation
+    utils/         # Shared utilities and API errors
+
+frontend/
+  src/
+    api/           # Axios client and token refresh handling
+    components/    # Shared UI components
+    hooks/         # Custom React hooks
+    pages/         # Authentication and shop screens
+    store/         # Redux slices and application state
 ```
 
-## Run locally
+## Getting started
 
-Requirements: Node.js 22.12 or newer and MongoDB Atlas (or local MongoDB configured as a replica set; transactions do not run on a standalone local server).
+### Prerequisites
 
-1. In Atlas, create a database user, allow your development IP in Network Access, and copy the connection string. Replace `<username>`, `<password>`, and `<cluster>` in the URI.
-2. In `backend`, copy `.env.example` to `.env`. Set `MONGO_URI`, `ACCESS_SECRET`, `REFRESH_SECRET`, and `INITIAL_ADMIN_SETUP_KEY` to your own values. Keep the signing keys different and do not commit `.env`.
-3. In `frontend`, copy `.env.example` to `.env`. The local API URL is already set to `http://localhost:5000/api`.
-4. Install and start the backend:
+- Node.js 22.12 or newer
+- MongoDB Atlas, or a local MongoDB instance configured as a replica set
 
-   ```sh
-   cd backend
-   npm install
-   npm run dev
-   ```
+> MongoDB transactions require a replica set. A standalone local MongoDB server will not support the transaction workflows used by this project.
 
-5. In another terminal, install and start the frontend:
+### 1. Clone the repository
 
-   ```sh
-   cd frontend
-   npm install
-   npm run dev
-   ```
+```bash
+git clone https://github.com/ashmeer-raza/Shop-Billing-System.git
+cd Shop-Billing-System
+```
 
-6. Open `http://localhost:5173/register` and create the single Admin using `INITIAL_ADMIN_SETUP_KEY`. After that setup succeeds, remove the setup key from the backend environment and restart the backend. The Admin creates Staff logins from the Staff Accounts page. Add products and suppliers, then record stock-in before billing.
+### 2. Configure the backend
 
-## Roles
+Create a `.env` file in the `backend` directory using `.env.example` as a reference.
 
-| Action | Admin | Staff |
-| --- | --- | --- |
+Set the following values:
+
+```env
+MONGO_URI=your_mongodb_connection_string
+ACCESS_SECRET=your_access_token_secret
+REFRESH_SECRET=your_refresh_token_secret
+INITIAL_ADMIN_SETUP_KEY=your_one_time_setup_key
+```
+
+Use different strong values for the access and refresh secrets. Do not commit your `.env` file.
+
+### 3. Configure the frontend
+
+Create a `.env` file in the `frontend` directory. The local API URL is:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+```
+
+### 4. Start the backend
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+### 5. Start the frontend
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 6. Create the Admin account
+
+Open [http://localhost:5173/register](http://localhost:5173/register) and complete the one-time Admin setup using `INITIAL_ADMIN_SETUP_KEY`.
+
+After the Admin account has been created, remove the setup key from the backend environment and restart the backend. The Admin can then create Staff accounts from the Staff Accounts page.
+
+## Roles and permissions
+
+| Feature | Admin | Staff |
+| --- | :---: | :---: |
 | View products and create invoices | Yes | Yes |
-| Add, edit, delete products and adjust stock | Yes | No |
+| Add, edit, and delete products | Yes | No |
+| Adjust stock and record stock-in | Yes | No |
 | Manage customers, categories, and suppliers | Yes | No |
-| Receive stock from a supplier | Yes | No |
+| Manage Staff accounts | Yes | No |
 | View dashboard, invoices, and reports | Yes | Yes |
 
-The setup endpoint is disabled after an Admin exists. Staff lookup of customers is available only through the billing workflow; staff cannot open the shop management screens.
+Staff customer lookup is available as part of the billing workflow. Staff cannot access the shop-management screens.
 
-## API and Postman
+## API overview
 
-Import [`postman/Shopwise.postman_collection.json`](postman/Shopwise.postman_collection.json) into Postman and set `baseUrl` to `http://localhost:5000/api`. Sign in, copy the returned `accessToken` into the collection's `token` variable, then try Products and Invoices. The browser stores the refresh cookie automatically; Postman may need its cookie jar enabled.
+The project includes a Postman collection at `postman/Shopwise.postman_collection.json`. Import it into Postman and set `baseUrl` to `http://localhost:5000/api`.
 
-Main routes:
+Some of the main routes are:
 
-- `GET /` or `GET /health` to confirm the API is running
-- `POST /auth/setup-admin` (one time), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
-- `GET|POST /users` (Admin only; creates Staff accounts)
-- `GET|POST /products`, `PUT|DELETE /products/:id`, `PATCH /products/:id/stock`
-- `GET|POST|PUT|DELETE /customers`, `/categories`, `/suppliers` (Admin only)
-- `GET /billing/customers` (Staff lookup used by billing)
-- `POST /purchases` to add received stock
-- `GET|POST /invoices`, `GET /invoices/:id`, `PATCH /invoices/:id/pay`
-- `GET /dashboard`, `GET /reports?from=YYYY-MM-DD&to=YYYY-MM-DD`
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check whether the API is running |
+| POST | `/auth/setup-admin` | Create the first Admin account |
+| POST | `/auth/login` | Sign in |
+| POST | `/auth/refresh` | Refresh the access token |
+| POST | `/auth/logout` | Sign out and revoke the refresh token |
+| GET, POST | `/users` | List and create Staff accounts (Admin only) |
+| GET, POST | `/products` | List and create products |
+| PUT, DELETE | `/products/:id` | Update or delete a product |
+| PATCH | `/products/:id/stock` | Adjust product stock |
+| GET, POST, PUT, DELETE | `/customers` | Manage customers (Admin only) |
+| GET, POST, PUT, DELETE | `/categories` | Manage categories (Admin only) |
+| GET, POST, PUT, DELETE | `/suppliers` | Manage suppliers (Admin only) |
+| POST | `/purchases` | Record received stock |
+| GET, POST | `/invoices` | List invoices and create a bill |
+| GET | `/invoices/:id` | Get invoice details |
+| PATCH | `/invoices/:id/pay` | Record a payment |
+| GET | `/dashboard` | Load dashboard data |
+| GET | `/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` | Load reports for a date range |
 
-Product and invoice lists accept `page`, `limit`, `search`, and `sortBy`, for example `GET /products?page=1&limit=10&search=tea&sortBy=createdAt`.
+Product and invoice list endpoints accept `page`, `limit`, `search`, and `sortBy` query parameters.
 
-Invoice creation, payment recording, and supplier stock-in each run inside a MongoDB transaction. Invoice stock reductions also use an atomic `stock >= requestedQty` condition, so simultaneous bills cannot oversell. The project defines three query indexes: unique product SKU, unique invoice number, and product name plus category for catalogue filters. This is a single shop, so there is no company field to include in the third index.
+## Running tests
 
-Refresh JWTs are rotated on every refresh. The database stores only a SHA-256 hash of the current refresh token; logout removes that hash, which revokes a copied token too. Admin setup uses a private server-side key instead of allowing public registration. Admin-created accounts are always Staff, regardless of any role value submitted by the browser.
+Run the backend tests:
 
-## Tests and build
-
-```sh
-cd backend && npm test
-cd frontend && npm test
-cd frontend && npm run build
+```bash
+cd backend
+npm test
 ```
 
-The backend suite has five Supertest cases for login, product creation, and invoice stock behavior. The frontend suite has two focused tests for the shared Button and Login flow.
+Run the frontend tests and production build:
 
-## Screenshots
+```bash
+cd frontend
+npm test
+npm run build
+```
 
-Add screenshots here before publishing your portfolio: Dashboard, Product list, New Bill, and Printed Invoice.
+The current test suite includes backend Supertest cases for authentication, product creation, and invoice stock behavior, plus focused frontend tests for shared UI and login behavior.
 
-## Deploy in simple steps
+## Deployment notes
 
-### MongoDB Atlas
+- **MongoDB Atlas:** Create a cluster and database user, configure Network Access for the backend host, and use the connection string as `MONGO_URI`.
+- **Render:** Deploy the `backend` directory as a Web Service. Use `npm install` as the build command and `npm start` as the start command. Configure the production environment variables, including `CLIENT_URL`.
+- **Vercel:** Deploy the `frontend` directory as a Vite project. Set `VITE_API_URL` to the deployed backend URL ending in `/api`.
 
-Create a free cluster, add a database user, allow the backend host through Network Access, and use the connection URI as `MONGO_URI`.
+Use HTTPS for both deployed applications. The refresh cookie is configured with `Secure` and `SameSite=None` in production.
 
-### Backend on Render
+## What I learned
 
-Create a Web Service from the Git repository. Set Root Directory to `backend`, Build Command to `npm install`, and Start Command to `npm start`. Add every variable from `backend/.env.example`. Set `NODE_ENV=production`, a strong pair of secrets, the Atlas URI, and `CLIENT_URL` to the deployed frontend origin.
+Building Stockwise gave me practical experience connecting a React frontend to an Express API, managing shared state with Redux Toolkit, and structuring MongoDB data for a real workflow. I also worked through authentication and role-based access, transactional stock updates, invoice calculations, API validation, and testing the backend routes.
 
-### Frontend on Vercel
+## Repository
 
-Import the repository as a Vite project and set Root Directory to `frontend`. Add `VITE_API_URL` with the Render API URL ending in `/api`, for example `https://your-shop-api.onrender.com/api`. Deploy, then put the final Vercel origin in Render's `CLIENT_URL` and redeploy the backend.
-
-The refresh cookie uses `Secure` and `SameSite=None` in production, so use HTTPS on both deployed apps.
-
-## Resume bullets
-
-- Built a responsive single-shop inventory and billing app with React, Redux Toolkit, Express, MongoDB, and JWT authentication.
-- Added role-based admin/staff access, product search and pagination, stock-in, GST invoices, partial payments, and printable bills.
-- Added dashboard charts, low-stock and invoice notifications with Socket.IO, API validation, and focused Jest/Supertest and UI tests.
-
-## Interview questions and short answers
-
-1. **Why use React?** It lets the interface update from state, so product and invoice screens stay organized into reusable pieces.
-2. **What does Vite do?** It runs the React development server and builds optimized static files for deployment.
-3. **Why use Redux Toolkit?** It keeps shared login, product, and invoice state in one predictable store.
-4. **What does Express do?** It receives HTTP requests, runs middleware, and calls the matching route handler.
-5. **What is MVC here?** Models describe MongoDB data, controllers handle app logic, and routes connect URLs to controllers.
-6. **Why MongoDB and Mongoose?** MongoDB stores shop records as documents; Mongoose adds schemas, validation, and convenient queries.
-7. **What is a JWT?** A signed token that lets API middleware identify a logged in user without a server session lookup on every request.
-8. **Why two tokens?** The access token expires quickly; the longer refresh token is held in an httpOnly cookie to request a new access token.
-9. **What is RBAC?** Role Based Access Control: middleware allows an action only when the logged in user's role has permission.
-10. **Why bcrypt?** It hashes passwords with a salt so the database never stores the original password.
-11. **Why use `lean()`?** It returns plain objects for read-only lists and avoids extra Mongoose document behavior.
-12. **Why search and paginate?** The API returns a small matching page instead of loading every product or invoice at once.
-13. **How is invoice GST calculated?** The app applies 18% to the subtotal after discount and stores the calculated values with the invoice.
-14. **How do you avoid selling more than available stock?** The invoice handler checks the requested total quantity for every product before reducing stock.
-15. **What does Socket.IO add?** It sends a small live message when a new invoice is created or an item reaches its low-stock level.
+[View the source code on GitHub](https://github.com/ashmeer-raza/Shop-Billing-System)

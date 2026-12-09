@@ -44,6 +44,10 @@ const adminToken = () =>
   jwt.sign({ id: "user-1", role: "admin" }, process.env.ACCESS_SECRET, {
     expiresIn: "15m",
   });
+const staffToken = () =>
+  jwt.sign({ id: "user-2", role: "staff" }, process.env.ACCESS_SECRET, {
+    expiresIn: "15m",
+  });
 const session = {
   withTransaction: jest.fn(async (work) => work()),
   endSession: jest.fn(),
@@ -127,6 +131,93 @@ describe("shop API", () => {
     expect(publicSignup.status).toBe(404);
   });
 
+  test("Admin creates Staff, and Staff session is refreshable and restricted", async () => {
+    const testPassword = require("crypto").randomBytes(24).toString("base64url");
+    User.findOne.mockResolvedValue(null);
+    User.create.mockResolvedValue({
+      _id: "507f1f77bcf86cd799439002",
+      name: "Demo Staff",
+      email: "demo@yourdomain.com",
+      role: "staff",
+    });
+    const created = await request(app)
+      .post("/api/users")
+      .set("Authorization", `Bearer ${adminToken()}`)
+      .send({ name: "Demo Staff", email: "demo@yourdomain.com", password: testPassword });
+    expect(created.status).toBe(201);
+    expect(created.body.user.role).toBe("staff");
+    expect(User.create).toHaveBeenCalledWith(expect.objectContaining({ role: "staff" }));
+    const savedUser = User.create.mock.calls[0][0];
+    expect(savedUser.password).not.toBe(testPassword);
+    expect(await bcrypt.compare(testPassword, savedUser.password)).toBe(true);
+
+    const staff = {
+      _id: "507f1f77bcf86cd799439002",
+      name: "Demo Staff",
+      role: "staff",
+      password: await bcrypt.hash(testPassword, 4),
+      save: jest.fn(),
+    };
+    User.findOne.mockResolvedValue(staff);
+    User.findById.mockResolvedValue(staff);
+    User.updateOne = jest.fn().mockImplementation(async (_filter, update) => {
+      if (update.$set) staff.refreshTokenHash = update.$set.refreshTokenHash;
+      if (update.$unset) delete staff.refreshTokenHash;
+      return { modifiedCount: 1 };
+    });
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "demo@yourdomain.com", password: testPassword });
+    expect(login.status).toBe(200);
+    expect(login.body.user.role).toBe("staff");
+    const cookie = login.headers["set-cookie"][0].split(";")[0];
+    const refreshed = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+    expect(refreshed.status).toBe(200);
+    const rotatedCookie = refreshed.headers["set-cookie"][0].split(";")[0];
+    expect((await request(app).post("/api/auth/logout").set("Cookie", rotatedCookie)).status).toBe(200);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", rotatedCookie)).status).toBe(401);
+
+    const staffAuth = `Bearer ${login.body.accessToken}`;
+    for (const url of ["/api/users", "/api/dashboard", "/api/reports", "/api/customers"]) {
+      expect((await request(app).get(url).set("Authorization", staffAuth)).status).toBe(403);
+    }
+    expect(
+      (await request(app)
+        .post("/api/products")
+        .set("Authorization", staffAuth)
+        .send({ name: "No", sku: "NO", purchasePrice: 1, sellingPrice: 2 })).status,
+    ).toBe(403);
+
+    const adminOnlyCalls = [
+      request(app).get("/api/categories"),
+      request(app).get("/api/suppliers"),
+      request(app).put("/api/products/507f1f77bcf86cd799439011").send({ name: "Changed" }),
+      request(app).delete("/api/products/507f1f77bcf86cd799439011"),
+      request(app).patch("/api/products/507f1f77bcf86cd799439011/stock").send({ change: 1 }),
+      request(app).post("/api/purchases").send({}),
+      request(app).post("/api/customers").send({}),
+      request(app).post("/api/users").send({}),
+    ];
+    const forbidden = await Promise.all(adminOnlyCalls.map((call) => call.set("Authorization", staffAuth)));
+    expect(forbidden.every((response) => response.status === 403)).toBe(true);
+
+    Product.find.mockReturnValue({
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue([]),
+    });
+    Product.countDocuments.mockResolvedValue(0);
+    expect((await request(app).get("/api/products").set("Authorization", staffAuth)).status).toBe(200);
+
+    const invoiceForPayment = { total: 10, paidAmount: 0, status: "Due", save: jest.fn() };
+    Invoice.findById.mockReturnValue(invoiceForPayment);
+    expect((await request(app)
+      .patch("/api/invoices/507f1f77bcf86cd799439011/pay")
+      .set("Authorization", staffAuth)
+      .send({ amount: 5 })).status).toBe(200);
+  });
+
   test("admin can create a product", async () => {
     Product.create.mockResolvedValue({
       _id: "product-1",
@@ -168,7 +259,7 @@ describe("shop API", () => {
     expect(emptyCategoryUpdate.status).toBe(400);
   });
 
-  test("admin can create an invoice and stock is reduced", async () => {
+  test("Staff can create an invoice and stock is reduced", async () => {
     const product = {
       _id: "507f1f77bcf86cd799439011",
       name: "Tea",
@@ -185,7 +276,7 @@ describe("shop API", () => {
     ]);
     const response = await request(app)
       .post("/api/invoices")
-      .set("Authorization", `Bearer ${adminToken()}`)
+      .set("Authorization", `Bearer ${staffToken()}`)
       .send({
         customerName: "Walk-in",
         items: [{ productId: "507f1f77bcf86cd799439011", qty: 2 }],

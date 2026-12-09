@@ -169,16 +169,17 @@ After the Admin account has been created, remove the setup key from the backend 
 
 ## Roles and permissions
 
-| Feature | Admin | Staff |
+| Operation | Admin | Staff |
 | --- | :---: | :---: |
-| View products and create invoices | Yes | Yes |
-| Add, edit, and delete products | Yes | No |
-| Adjust stock and record stock-in | Yes | No |
-| Manage customers, categories, and suppliers | Yes | No |
-| Manage Staff accounts | Yes | No |
-| View dashboard, invoices, and reports | Yes | Yes |
+| View/search products | Yes | Yes |
+| Create invoices and automatically deduct stock | Yes | Yes |
+| List/view invoices and record payments | Yes | Yes |
+| Billing customer lookup | Yes | Yes |
+| Create/edit/delete products or adjust stock directly | Yes | No |
+| Manage customers, categories, suppliers, purchases, and Staff | Yes | No |
+| View dashboard and reports | Yes | No |
 
-Staff customer lookup is available as part of the billing workflow. Staff cannot access the shop-management screens.
+Staff customer lookup is available as part of billing. These permissions are enforced by backend middleware. See [DEMO_ENVIRONMENT.md](DEMO_ENVIRONMENT.md) for safe demo deployment and account creation steps. A shared demo Staff account can see all invoices and billing customer records in its demo database, so use only fictional data there.
 
 ## API overview
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
-import api from "../api/axios";
+import api, { clearRefreshSessionMarker } from "../api/axios";
 import useAuth from "../hooks/useAuth";
 import { clearAuth } from "../store/store";
 import { store } from "../store/store";
@@ -20,7 +20,7 @@ const links = [
 ];
 
 export default function Navbar({ children }) {
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState([]);
   const navigate = useNavigate();
@@ -39,6 +39,7 @@ export default function Navbar({ children }) {
     try {
       await api.post("/auth/logout");
     } finally {
+      clearRefreshSessionMarker();
       store.dispatch(clearAuth());
       navigate("/login");
     }
@@ -90,6 +91,7 @@ export default function Navbar({ children }) {
           </button>
           <div className="topbar-title">
             Good day, {user?.name?.split(" ")[0] || "there"}
+            {isDemo && <span className="demo-badge">DEMO ACCOUNT</span>}
           </div>
           <div className="notification-area">
             {notes.slice(0, 2).map((note, i) => (
@@ -102,6 +104,12 @@ export default function Navbar({ children }) {
             </span>
           </div>
         </header>
+        {isDemo && (
+          <div className="demo-banner" role="status">
+            <strong>Demo account</strong>
+            <span>Explore with sample data. Demo data may reset periodically.</span>
+          </div>
+        )}
         <main className="main-content">{children}</main>
       </div>
     </div>

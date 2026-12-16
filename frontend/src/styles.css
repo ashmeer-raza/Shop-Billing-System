@@ -197,6 +197,68 @@ a {
     border-radius: 20px
 }
 
+.demo-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #eaf5ed;
+    color: #286a49;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    vertical-align: middle
+}
+
+.demo-banner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    margin: 18px 34px 0;
+    padding: 11px 14px;
+    border: 1px solid #d9eadd;
+    border-radius: 9px;
+    background: #edf6ef;
+    color: #375d44;
+    font-size: .78rem
+}
+
+.demo-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #8b978e;
+    font-size: .73rem
+}
+
+.demo-divider::before,
+.demo-divider::after {
+    flex: 1;
+    height: 1px;
+    background: #e8ede8;
+    content: ""
+}
+
+.demo-intro {
+    margin: 0;
+    color: #718077;
+    font-size: .78rem;
+    line-height: 1.5
+}
+
+.auth-card .demo-login-button {
+    margin-top: -8px;
+    border: 1px solid #286a49;
+    background: #eaf5ed;
+    color: #22583a;
+    font-weight: 700
+}
+
+.auth-card .demo-login-button:hover:not(:disabled) {
+    background: #dcefe1
+}
+
 .bell {
     font-size: .9rem;
     color: #66766d
@@ -819,6 +881,10 @@ tr:hover td {
 }
 
 @media(max-width:720px) {
+    .demo-banner {
+        margin: 12px 15px 0
+    }
+
     .sidebar {
         transform: translateX(-100%);
         transition: transform .2s;

@@ -55,6 +55,13 @@ const session = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  process.env.ACCESS_SECRET = "test-access-secret-for-jest";
+  process.env.REFRESH_SECRET = "test-refresh-secret-for-jest";
+  delete process.env.DEMO_MODE;
+  delete process.env.DEMO_DATABASE_NAME;
+  delete process.env.DEMO_STAFF_EMAIL;
+  delete process.env.MONGO_URI;
+  delete process.env.INITIAL_ADMIN_SETUP_KEY;
   mongoose.startSession = jest.fn().mockResolvedValue(session);
   Product.updateOne = jest.fn().mockImplementation(async (filter, update) => {
     if (
@@ -129,6 +136,65 @@ describe("shop API", () => {
       password: "secret123",
     });
     expect(publicSignup.status).toBe(404);
+  });
+
+  test("demo login is disabled unless explicitly enabled", async () => {
+    process.env.DEMO_MODE = "false";
+    const response = await request(app).post("/api/auth/demo-login");
+    expect(response.status).toBe(404);
+    expect(User.findOne).not.toHaveBeenCalled();
+  });
+
+  test("public Admin bootstrap stays disabled in demo mode even if a setup key is configured", async () => {
+    process.env.DEMO_MODE = "true";
+    process.env.INITIAL_ADMIN_SETUP_KEY = "test-only-setup-key";
+    const response = await request(app).post("/api/auth/setup-admin").send({
+      setupKey: "test-only-setup-key",
+      name: "Demo Admin",
+      email: "admin@example.com",
+      password: "test-password",
+    });
+    expect(response.status).toBe(404);
+    expect(User.countDocuments).not.toHaveBeenCalled();
+  });
+
+  test("enabled demo login uses the Staff account and supports refresh and logout", async () => {
+    process.env.DEMO_MODE = "true";
+    process.env.DEMO_STAFF_EMAIL = "demo@yourdomain.com";
+    process.env.DEMO_DATABASE_NAME = "shop_billing_demo";
+    process.env.MONGO_URI = "mongodb+srv://demo:demo@stockwise-demo.example.mongodb.net/shop_billing_demo";
+    process.env.ACCESS_SECRET = "demo-test-access-secret-".padEnd(48, "a");
+    process.env.REFRESH_SECRET = "demo-test-refresh-secret-".padEnd(48, "b");
+    const staff = {
+      _id: "507f1f77bcf86cd799439002",
+      name: "Demo Staff",
+      email: "demo@yourdomain.com",
+      role: "staff",
+      save: jest.fn(),
+    };
+    User.findOne.mockResolvedValue(staff);
+    User.findById.mockResolvedValue(staff);
+    User.updateOne = jest.fn().mockImplementation(async (_filter, update) => {
+      if (update.$set) staff.refreshTokenHash = update.$set.refreshTokenHash;
+      if (update.$unset) delete staff.refreshTokenHash;
+      return { modifiedCount: 1 };
+    });
+
+    const login = await request(app).post("/api/auth/demo-login");
+    expect(login.status).toBe(200);
+    expect(login.body.user.role).toBe("staff");
+    expect(login.body.isDemo).toBe(true);
+    expect(login.body.accessToken).toBeTruthy();
+    expect(login.headers["set-cookie"][0]).toContain("HttpOnly");
+    expect(User.findOne).toHaveBeenCalledWith({ email: "demo@yourdomain.com", role: "staff" });
+
+    const cookie = login.headers["set-cookie"][0].split(";")[0];
+    const refreshed = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.isDemo).toBe(true);
+    const rotatedCookie = refreshed.headers["set-cookie"][0].split(";")[0];
+    expect((await request(app).post("/api/auth/logout").set("Cookie", rotatedCookie)).status).toBe(200);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", rotatedCookie)).status).toBe(401);
   });
 
   test("Admin creates Staff, and Staff session is refreshable and restricted", async () => {

@@ -192,6 +192,7 @@ Some of the main routes are:
 | GET | `/health` | Check whether the API is running |
 | POST | `/auth/setup-admin` | Create the first Admin account |
 | POST | `/auth/login` | Sign in |
+| POST | `/auth/demo-login` | Sign in to the configured Demo Staff account (demo mode only) |
 | POST | `/auth/refresh` | Refresh the access token |
 | POST | `/auth/logout` | Sign out and revoke the refresh token |
 | GET, POST | `/users` | List and create Staff accounts (Admin only) |
@@ -209,6 +210,8 @@ Some of the main routes are:
 | GET | `/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` | Load reports for a date range |
 
 Product and invoice list endpoints accept `page`, `limit`, `search`, and `sortBy` query parameters.
+
+For demo deployment variables, the repeatable demo seeder, demo-login safety checks, and required confirmation command, follow [DEMO_ENVIRONMENT.md](DEMO_ENVIRONMENT.md). The seeder command is `cd backend && npm run seed:demo -- --confirm-demo-database`; it requires a separately configured `backend/.env.demo` and will not use `backend/.env`.
 
 ## Running tests
 

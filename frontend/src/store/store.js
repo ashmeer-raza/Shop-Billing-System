@@ -3,10 +3,10 @@ import { configureStore, createSlice } from "@reduxjs/toolkit";
 // Fresher Note: A slice = one box of global state + the functions that change it.
 const authSlice = createSlice({
   name: "auth",
-  initialState: { user: null, accessToken: null, ready: false },
+  initialState: { user: null, accessToken: null, ready: false, isDemo: false },
   reducers: {
-    setAuth: (state, action) => { state.user = action.payload.user; state.accessToken = action.payload.accessToken; state.ready = true; },
-    clearAuth: (state) => { state.user = null; state.accessToken = null; state.ready = true; },
+    setAuth: (state, action) => { state.user = action.payload.user; state.accessToken = action.payload.accessToken; state.isDemo = Boolean(action.payload.isDemo); state.ready = true; },
+    clearAuth: (state) => { state.user = null; state.accessToken = null; state.isDemo = false; state.ready = true; },
   },
 });
 export const { setAuth, clearAuth } = authSlice.actions;

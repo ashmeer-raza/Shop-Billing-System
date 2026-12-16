@@ -1,8 +1,8 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import api, { refreshAccessToken } from "./api/axios";
-import { setAuth } from "./store/store";
+import api, { hasRefreshSessionMarker, markRefreshSession, refreshAccessToken } from "./api/axios";
+import { clearAuth, setAuth, store } from "./store/store";
 import useAuth from "./hooks/useAuth";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -42,6 +42,7 @@ function Register() {
         email: form.email,
         password: form.password,
       });
+      markRefreshSession();
       dispatch(setAuth(data));
       navigate("/");
     } catch (err) {
@@ -194,8 +195,12 @@ function ProtectedShell() {
 
 function RestoreSession() {
   useEffect(() => {
-    // Restore once at application start, not on every route change.
-    refreshAccessToken().catch(() => {}); // The helper clears auth only when the server rejects the session.
+    // Only restore when this browser previously received a refresh cookie.
+    if (hasRefreshSessionMarker()) {
+      refreshAccessToken().catch(() => {});
+    } else {
+      store.dispatch(clearAuth());
+    }
   }, []);
   return null;
 }
@@ -206,7 +211,16 @@ export default function App() {
       <RestoreSession />
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route
+          path="/register"
+          element={
+            import.meta.env.VITE_DEMO_MODE === "true" ? (
+              <Navigate to="/login" replace />
+            ) : (
+              <Register />
+            )
+          }
+        />
         <Route path="/*" element={<ProtectedShell />} />
       </Routes>
     </BrowserRouter>

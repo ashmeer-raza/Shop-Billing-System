@@ -1,8 +1,10 @@
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const ApiError = require("../utils/ApiError");
+const { validateDemoEnvironment, assertConnectedDemoDatabase } = require("../utils/demoConfig");
 
 // Access tokens are short-lived. Only the hash of the longer cookie token is stored.
 const makeAccess = (user) =>
@@ -31,13 +33,26 @@ function sendSession(user, refreshToken, res) {
   res.json({
     success: true,
     accessToken: makeAccess(user),
+    // This marker lets the frontend keep its demo notice after token refresh.
+    isDemo:
+      process.env.DEMO_MODE === "true" &&
+      String(user.email || "").toLowerCase() ===
+        String(process.env.DEMO_STAFF_EMAIL || "").trim().toLowerCase(),
     user: { id: user._id, name: user.name, role: user.role },
   });
+}
+
+async function startSession(user, res) {
+  const refreshToken = makeRefresh(user);
+  user.refreshTokenHash = hashToken(refreshToken);
+  await user.save();
+  sendSession(user, refreshToken, res);
 }
 
 // The first admin is created only with a private one-time setup key from the server environment.
 exports.setupAdmin = async (req, res, next) => {
   try {
+    if (process.env.DEMO_MODE === "true") throw new ApiError(404, "Not found");
     const setupKey = process.env.INITIAL_ADMIN_SETUP_KEY;
     if (!setupKey)
       throw new ApiError(
@@ -110,10 +125,28 @@ exports.login = async (req, res, next) => {
     const user = await User.findOne({ email: req.body.email });
     if (!user || !(await bcrypt.compare(req.body.password, user.password)))
       throw new ApiError(401, "Wrong email or password");
-    const refreshToken = makeRefresh(user);
-    user.refreshTokenHash = hashToken(refreshToken);
-    await user.save();
-    sendSession(user, refreshToken, res);
+    await startSession(user, res);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Demo login is a public, credential-free shortcut to the dedicated Staff account.
+// Keep the account and demo-only gate controlled by backend environment settings.
+exports.demoLogin = async (_req, res, next) => {
+  try {
+    if (process.env.DEMO_MODE !== "true") throw new ApiError(404, "Not found");
+    let demo;
+    try {
+      demo = validateDemoEnvironment();
+      if (mongoose.connection.readyState === 1) assertConnectedDemoDatabase(mongoose);
+    } catch {
+      throw new ApiError(404, "Not found");
+    }
+    const email = demo.staffEmail;
+    const user = await User.findOne({ email, role: "staff" });
+    if (!user) throw new ApiError(503, "Demo login is unavailable");
+    await startSession(user, res);
   } catch (error) {
     next(error);
   }

@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import api from "../api/axios";
 import { Button, ErrorState, Input, Loader, Table } from "../components/UI";
 import { money, Status } from "./shared";
@@ -15,22 +13,27 @@ export default function InvoiceDetail() {
   const { id } = useParams();
   const [invoice, setInvoice] = useState(null);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [loading, setLoading] = useState(true);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [amount, setAmount] = useState("");
   const load = async () => {
     setLoading(true);
     setError("");
+    setActionError("");
     try {
       const { data } = await api.get(`/invoices/${id}`);
       if (!data.invoice) throw new Error("Invoice not found");
       setInvoice(data.invoice);
     } catch (e) {
       setError(
-        e.response?.data?.message ||
-          (e.response?.status === 404
-            ? "Invoice not found"
-            : "Could not load this invoice. Check your connection and try again."),
+        e.response?.status === 404
+          ? "Invoice not found. It may have been removed."
+          : e.response?.status === 401
+            ? "Your session has expired. Please sign in and open the invoice again."
+            : e.response
+              ? "Could not load this invoice. Please try again."
+              : "Could not reach the invoice service. Check your connection and try again.",
       );
     } finally {
       setLoading(false);
@@ -42,9 +45,14 @@ export default function InvoiceDetail() {
 
   const downloadPdf = async () => {
     setPdfLoading(true);
-    setError("");
+    setActionError("");
     try {
       if (!invoice) throw new Error("Invoice data is not available yet");
+      // Download libraries are loaded only when the visitor requests the invoice PDF.
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
       const doc = new jsPDF({ format: "a4", unit: "mm" });
       const pageWidth = doc.internal.pageSize.getWidth();
       const safeInvoiceNumber = display(
@@ -194,10 +202,8 @@ export default function InvoiceDetail() {
         );
       }
       doc.save(`Invoice_${safeInvoiceNumber}.pdf`);
-    } catch (err) {
-      setError(
-        err.message || "Could not generate the invoice PDF. Please try again.",
-      );
+    } catch {
+      setActionError("Could not generate the invoice PDF. Please try again or use Print Invoice.");
     } finally {
       setPdfLoading(false);
     }
@@ -209,7 +215,11 @@ export default function InvoiceDetail() {
       setAmount("");
       load();
     } catch (err) {
-      setError(err.response?.data?.message || "Could not record payment");
+      setActionError(
+        err.response?.status === 400
+          ? "Payment amount is invalid or the invoice is already paid."
+          : "Could not record payment. Please try again.",
+      );
     }
   };
   if (loading) return <Loader />;
@@ -217,9 +227,12 @@ export default function InvoiceDetail() {
     return (
       <>
         <ErrorState>{error || "Invoice not found"}</ErrorState>
-        <Link className="button button-secondary" to="/invoices">
-          Back to invoices
-        </Link>
+        <div className="inline-actions">
+          <Button kind="secondary" onClick={load}>Try again</Button>
+          <Link className="button button-secondary" to="/invoices">
+            Back to invoices
+          </Link>
+        </div>
       </>
     );
   return (
@@ -239,6 +252,7 @@ export default function InvoiceDetail() {
           </Button>
         </div>
       </div>
+      {actionError && <ErrorState>{actionError}</ErrorState>}
       <section className="panel printable">
         <div className="print-brand">
           <span className="brand-mark">S</span>

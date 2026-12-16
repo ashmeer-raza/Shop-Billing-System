@@ -109,6 +109,7 @@ router.post(
   validate,
   A.login,
 );
+router.post("/auth/demo-login", A.demoLogin);
 router.post("/auth/refresh", A.refresh);
 router.post("/auth/logout", A.logout);
 

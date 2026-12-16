@@ -6,6 +6,21 @@ const api = axios.create({
   withCredentials: true,
 });
 let refreshPromise = null;
+const SESSION_MARKER = "stockwise.refreshSession";
+
+// The refresh cookie is HTTP-only, so use this small marker to avoid probing
+// /refresh on every signed-out visit. It contains no credential or user data.
+export function markRefreshSession() {
+  window.localStorage.setItem(SESSION_MARKER, "1");
+}
+
+export function clearRefreshSessionMarker() {
+  window.localStorage.removeItem(SESSION_MARKER);
+}
+
+export function hasRefreshSessionMarker() {
+  return window.localStorage.getItem(SESSION_MARKER) === "1";
+}
 
 // A single refresh promise makes all 401s share one rotating refresh token.
 export function refreshAccessToken() {
@@ -19,8 +34,10 @@ export function refreshAccessToken() {
       })
       .catch((error) => {
         // Do not let a slow failed restore erase a newer successful login.
-        if (store.getState().auth.accessToken === tokenAtStart)
+        if (store.getState().auth.accessToken === tokenAtStart) {
           store.dispatch(clearAuth());
+          clearRefreshSessionMarker();
+        }
         throw error;
       })
       .finally(() => {

@@ -4,6 +4,8 @@ Stockwise is a shop inventory and billing application I built to bring common sh
 
 The project uses the MERN stack. I focused on keeping the workflow straightforward for shop staff while separating Admin and Staff permissions on the backend.
 
+### Live Demo: https://shop-billing-demo-system.vercel.app
+
 ## What you can do with Stockwise
 
 - **Manage products and stock:** Admins can add and update products, organize them by category, manage suppliers, and record incoming stock.
